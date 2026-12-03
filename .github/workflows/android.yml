@@ -12,6 +12,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Restore permanent signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.SAFESPACE_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Configure SAFESPACE_DEBUG_KEYSTORE_B64 before building. Refusing to generate another incompatible key."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
