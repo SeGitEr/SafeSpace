@@ -1,0 +1,17 @@
+package org.safespace.app;
+import android.app.*; import android.app.admin.*; import android.content.*; import android.content.pm.*; import android.os.*; import android.widget.*; import android.graphics.Color; import android.view.*;
+public class MainActivity extends Activity {
+ DevicePolicyManager d; ComponentName a; LinearLayout body; boolean owner;
+ void label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(12,14,12,14);body.addView(t);}
+ void button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setTextColor(0xff39ff9c);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff173026));b.setOnClickListener(v->{try{r.run();}catch(Exception e){label("Ошибка: "+e.getMessage(),14,0xffff7788);}});body.addView(b);}
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d=getSystemService(DevicePolicyManager.class);a=new ComponentName(this,Admin.class);owner=d.isProfileOwnerApp(getPackageName());show();}
+ void show(){ScrollView sc=new ScrollView(this);body=new LinearLayout(this);body.setOrientation(1);body.setPadding(24,32,24,32);body.setBackgroundColor(0xff050907);sc.addView(body);setContentView(sc);label("SAFE SPACE",32,0xff39ff9c);label(owner?"Управляемый профиль • ALPHA":"Личный профиль • ALPHA",18,0xffe6f2eb);
+ if(!owner){label("Защита ещё не подтверждена. Создайте рабочий профиль и откройте SafeSpace внутри него.",16,0xffe6f2eb);button("Создать рабочий профиль",()->{Intent i=new Intent(DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE);i.putExtra(DevicePolicyManager.EXTRA_PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME,a);startActivity(i);});return;}
+ button("Запретить новые запросы разрешений",()->{d.setPermissionPolicy(a,DevicePolicyManager.PERMISSION_POLICY_AUTO_DENY);show();});
+ label("Приложения и заявленные разрешения",20,0xff39ff9c);
+ for(ApplicationInfo app:getPackageManager().getInstalledApplications(0)){if(app.packageName.equals(getPackageName())||(app.flags&ApplicationInfo.FLAG_SYSTEM)!=0)continue;
+ label(app.loadLabel(getPackageManager())+" • "+app.packageName,16,0xffe6f2eb);
+ try{PackageInfo p=getPackageManager().getPackageInfo(app.packageName,PackageManager.GET_PERMISSIONS);if(p.requestedPermissions!=null)for(String perm:p.requestedPermissions){try{PermissionInfo pi=getPackageManager().getPermissionInfo(perm,0);if((pi.protectionLevel&PermissionInfo.PROTECTION_MASK_BASE)!=PermissionInfo.PROTECTION_DANGEROUS)continue;int state=d.getPermissionGrantState(a,app.packageName,perm);label(perm+" • "+(state==2?"запрещено политикой":state==1?"разрешено политикой":"по умолчанию"),12,0xffa4b9ae);button("Запретить "+perm.substring(perm.lastIndexOf('.')+1),()->{boolean ok=d.setPermissionGrantState(a,app.packageName,perm,DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED);Toast.makeText(this,ok?"Политика применена":"Android отклонил изменение",Toast.LENGTH_LONG).show();show();});}catch(Exception ignored){}}}catch(Exception e){label("Не удалось прочитать разрешения",14,0xffff7788);}
+ button("Карантин",()->{String[] failed=d.setPackagesSuspended(a,new String[]{app.packageName},true);Toast.makeText(this,failed.length==0?"Приостановлено":"Не удалось",Toast.LENGTH_LONG).show();});button("Снять карантин",()->{d.setPackagesSuspended(a,new String[]{app.packageName},false);show();});}
+ label("Сетевой мониторинг и фоновые проверки пока не реализованы.",14,0xffffb547);}
+}
